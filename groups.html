@@ -15,19 +15,19 @@
     <div class="page-head">
       <h1 class="site-title">My Tab Groups <span class="sparkle" aria-hidden="true">✨</span></h1>
       <div class="row">
-        <button type="button" id="add-assignment-btn">+ Add assignment</button>
-        <button type="button" id="export-btn" class="secondary" title="Download all your assignments as a .json file">Export</button>
-        <button type="button" id="import-btn" class="secondary" title="Load assignments from an exported .json file">Import</button>
+        <button type="button" id="add-assignment-btn">+ Add tab group</button>
+        <button type="button" id="export-btn" class="secondary" title="Download all your tab groups as a .json file">Export</button>
+        <button type="button" id="import-btn" class="secondary" title="Load tab groups from an exported .json file">Import</button>
         <input type="file" id="import-file" accept=".json,application/json" hidden>
       </div>
     </div>
 
     <form id="add-assignment-form" class="panel add-form" hidden>
-      <h2 class="form-title">New assignment</h2>
+      <h2 class="form-title">New tab group</h2>
       <div class="fields">
         <div class="field field-wide">
-          <label class="small" for="a-name">Assignment or project name</label>
-          <input type="text" id="a-name" placeholder="e.g. Final project" required>
+          <label class="small" for="a-name">Tab group name</label>
+          <input type="text" id="a-name" placeholder="e.g. BMIS Final Project" required>
         </div>
         <div class="field">
           <label class="small" for="a-due">Due date</label>
@@ -39,7 +39,7 @@
         </div>
       </div>
       <div class="row">
-        <button type="submit">Add assignment</button>
+        <button type="submit">Add tab group</button>
         <button type="button" id="add-cancel" class="link-quiet">Cancel</button>
       </div>
     </form>

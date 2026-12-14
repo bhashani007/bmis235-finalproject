@@ -216,7 +216,7 @@ function renderAssignments() {
   container.replaceChildren();
 
   if (data.assignments.length === 0 && !data.hadGroups) {
-    container.append(el("p", { className: "muted empty-list", textContent: "No assignments yet. Click \"+ Add assignment\" to start." }));
+    container.append(el("p", { className: "muted empty-list", textContent: "No tab groups yet. Click \"+ Add tab group\" to start." }));
   }
   [...data.assignments].sort(byDueDate).forEach(a => container.append(renderAssignment(a)));
 
@@ -267,8 +267,8 @@ function renderAssignment(assignment) {
   card.append(el("div", { className: "group-actions" },
     openBtn,
     el("span", { className: "spacer" }),
-    button("Assignment done ✓", async () => {
-      if (await askYesCancel("Mark this assignment as complete? Its saved tabs will be removed.")) {
+    button("Tab group done ✓", async () => {
+      if (await askYesCancel("Mark this tab group as complete? Its saved tabs will be removed.")) {
         data.assignments = data.assignments.filter(a => a !== assignment);
         pasteOpen.delete(assignment.id);
         save(); render();
@@ -412,7 +412,7 @@ async function importData(file) {
     return;
   }
   const n = imported.assignments.length;
-  if (!confirm(`Import ${n} assignment${n === 1 ? "" : "s"}? This replaces everything currently on this page.`)) return;
+  if (!confirm(`Import ${n} tab group${n === 1 ? "" : "s"}? This replaces everything currently on this page.`)) return;
   data = imported;
   pasteOpen.clear();
   save(); render();
