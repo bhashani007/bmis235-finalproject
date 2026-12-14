@@ -4,13 +4,16 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>My Tab Groups</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Parisienne&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main>
     <a class="back" href="index.html">← Home</a>
     <div class="page-head">
-      <h1>My Tab Groups</h1>
+      <h1 class="site-title">My Tab Groups <span class="sparkle" aria-hidden="true">✨</span></h1>
       <div class="row">
         <button type="button" id="export-btn" class="secondary" title="Download all your groups as a .json file">Export</button>
         <button type="button" id="import-btn" class="secondary" title="Load groups from an exported .json file">Import</button>
@@ -37,7 +40,7 @@
       <label class="small" for="class-name">Add a class or project</label>
       <form id="add-class" class="row">
         <input type="text" id="class-name" placeholder="Name (e.g. BMIS 235 or Portfolio Website)" required>
-        <input type="color" id="class-color" value="#1f3a5f" title="Class color">
+        <input type="color" id="class-color" value="#7c3aed" title="Class color">
         <button type="submit">Add</button>
       </form>
     </section>

@@ -24,7 +24,7 @@ function load() {
     const old = JSON.parse(localStorage.getItem(OLD_KEY));
     if (Array.isArray(old) && old.length) {
       fresh.classes.push({
-        id: uid(), name: "My saved groups", color: "#1f3a5f", paused: false,
+        id: uid(), name: "My saved groups", color: "#7c3aed", paused: false,
         groups: old.map(g => ({
           id: uid(), name: g.name, due: null,
           links: (g.links || []).map(url => ({ id: uid(), url, name: linkInfo(url).type })),
@@ -381,7 +381,7 @@ function cleanImport(raw) {
   const classes = raw.classes.map(c => ({
     id: uid(),
     name: str(c.name) || "Untitled",
-    color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#1f3a5f",
+    color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#7c3aed",
     paused: !!c.paused,
     groups: (Array.isArray(c.groups) ? c.groups : []).map(g => ({
       id: uid(),
