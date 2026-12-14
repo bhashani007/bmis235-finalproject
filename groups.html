@@ -9,7 +9,14 @@
 <body>
   <main>
     <a class="back" href="index.html">← Home</a>
-    <h1>My Tab Groups</h1>
+    <div class="page-head">
+      <h1>My Tab Groups</h1>
+      <div class="row">
+        <button type="button" id="export-btn" class="secondary" title="Download all your groups as a .json file">Export</button>
+        <button type="button" id="import-btn" class="secondary" title="Load groups from an exported .json file">Import</button>
+        <input type="file" id="import-file" accept=".json,application/json" hidden>
+      </div>
+    </div>
 
     <div id="tip" class="tip" hidden>
       <p>💡 <strong>Tip:</strong> When you open several tabs at once, your browser may ask you to allow pop-ups for this site. Choose "Always allow" so all your tabs can open.</p>
@@ -27,11 +34,11 @@
     <div id="classes"></div>
 
     <section class="panel">
-      <label class="small" for="class-name">Add a class</label>
+      <label class="small" for="class-name">Add a class or project</label>
       <form id="add-class" class="row">
-        <input type="text" id="class-name" placeholder="Class name (e.g. BMIS 235)" required>
+        <input type="text" id="class-name" placeholder="Name (e.g. BMIS 235 or Portfolio Website)" required>
         <input type="color" id="class-color" value="#1f3a5f" title="Class color">
-        <button type="submit">Add class</button>
+        <button type="submit">Add</button>
       </form>
     </section>
   </main>

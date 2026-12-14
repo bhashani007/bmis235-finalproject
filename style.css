@@ -186,14 +186,12 @@ label.small { font-size: 0.85rem; font-weight: 600; color: var(--muted); display
 .group.overdue { border: 2px solid var(--red); background: #fffafa; }
 .group.today { border: 2px solid var(--yellow-border); background: #fffdf3; }
 .group-head { display: flex; gap: 0.75rem; align-items: baseline; flex-wrap: wrap; margin-bottom: 0.75rem; }
-.group-head h3 { font-size: 1.2rem; flex: 1; }
+.group-head h3 { font-size: 1.2rem; }
 .due { font-size: 0.9rem; color: var(--muted); font-weight: 600; }
 .group.overdue .due { color: var(--red); }
 .group.today .due { color: #8a6100; }
 .group-actions { display: flex; gap: 0.5rem; margin-top: 0.9rem; flex-wrap: wrap; }
 .group-actions .spacer { flex: 1; }
-.note { margin-bottom: 0.9rem; }
-.note textarea { min-height: 2.6rem; }
 .add-links { margin-top: 0.75rem; }
 .add-links textarea { min-height: 3rem; margin-bottom: 0.4rem; }
 
@@ -269,3 +267,37 @@ label.small { font-size: 0.85rem; font-weight: 600; color: var(--muted); display
   border-radius: 6px;
 }
 .tab .tab-tools button:hover { background: #dde1e7; }
+
+/* Page header with Export / Import */
+.page-head { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 1.5rem; }
+.page-head h1 { margin: 0; }
+
+/* Preview of pasted links */
+.preview {
+  margin-top: 0.75rem;
+  padding: 0.85rem 1rem;
+  border: 1px dashed #9fb3cf;
+  border-radius: 12px;
+  background: #f5f8fc;
+  --strip-fade: #f5f8fc;
+}
+.preview .small-heading { font-weight: 600; margin-bottom: 0.4rem; }
+.preview-note { font-size: 0.85rem; margin-bottom: 0.6rem; }
+.preview .strip { margin-bottom: 0.6rem; }
+.preview-tab { height: 140px; }
+.preview-tab .tab-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100%;
+  padding: 0.85rem 0.5rem 0.5rem;
+  text-align: center;
+}
+.preview-tab input[type="text"] {
+  width: 100%;
+  margin-top: 0.3rem;
+  padding: 0.25rem 0.4rem;
+  font-size: 0.85rem;
+  text-align: center;
+}
+.preview-tab .tab-tools { opacity: 1; }

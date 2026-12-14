@@ -11,7 +11,10 @@ let data = load();
 function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(DATA_KEY));
-    if (saved && Array.isArray(saved.classes)) return saved;
+    if (saved && Array.isArray(saved.classes)) {
+      saved.classes.forEach(c => c.groups.forEach(g => delete g.note)); // notes were removed
+      return saved;
+    }
   } catch { /* fall through */ }
 
   const fresh = { classes: [], tabsSaved: 0, hadGroups: false };
@@ -23,7 +26,7 @@ function load() {
       fresh.classes.push({
         id: uid(), name: "My saved groups", color: "#1f3a5f", paused: false,
         groups: old.map(g => ({
-          id: uid(), name: g.name, due: null, note: "",
+          id: uid(), name: g.name, due: null,
           links: (g.links || []).map(url => ({ id: uid(), url, name: linkInfo(url).type })),
         })),
       });
@@ -241,13 +244,6 @@ function renderGroup(cls, group) {
     el("h3", { textContent: group.name }),
     el("span", { className: "due", textContent: dueLabel(group.due) })));
 
-  // "Where I left off" note, saved as you type.
-  const noteId = "note-" + group.id;
-  const note = el("textarea", { id: noteId, value: group.note || "", placeholder: "e.g. Finished the intro, start on slide 4" });
-  note.oninput = () => { group.note = note.value; save(); };
-  card.append(el("div", { className: "note" },
-    el("label", { className: "small", htmlFor: noteId, textContent: "Where I left off" }), note));
-
   // Horizontal strip of tab cards.
   const strip = el("div", { className: "strip" });
   if (group.links.length === 0) {
@@ -258,13 +254,17 @@ function renderGroup(cls, group) {
   strip.addEventListener("scroll", () => updateFade(wrap));
   card.append(wrap);
 
-  // Paste many links at once.
-  const pasteId = "paste-" + group.id;
-  const paste = el("textarea", { id: pasteId, placeholder: "Paste links here, one per line" });
-  card.append(el("div", { className: "add-links" },
-    el("label", { className: "small", htmlFor: pasteId, textContent: "Add tabs" }),
-    paste,
-    button("Add links", () => addLinks(group, paste.value), "secondary")));
+  // Paste many links at once, then preview them before saving.
+  if (previews[group.id]) {
+    card.append(renderPreview(group, previews[group.id]));
+  } else {
+    const pasteId = "paste-" + group.id;
+    const paste = el("textarea", { id: pasteId, placeholder: "Paste links here, one per line" });
+    card.append(el("div", { className: "add-links" },
+      el("label", { className: "small", htmlFor: pasteId, textContent: "Add tabs" }),
+      paste,
+      button("Preview tabs", () => previewLinks(group, paste.value), "secondary")));
+  }
 
   const openBtn = button("Open all tabs", () => openTabs(group.links.map(l => l.url)));
   openBtn.disabled = group.links.length === 0;
@@ -327,32 +327,136 @@ function addGroupForm(cls) {
     name, due, el("button", { type: "submit", textContent: "Add assignment" }));
   form.onsubmit = e => {
     e.preventDefault();
-    cls.groups.push({ id: uid(), name: name.value.trim(), due: due.value, note: "", links: [] });
+    cls.groups.push({ id: uid(), name: name.value.trim(), due: due.value, links: [] });
     data.hadGroups = true;
     save(); render();
   };
   return form;
 }
 
-function addLinks(group, text) {
+// Links waiting to be saved, by group id. Not stored until "Save tabs" is clicked.
+const previews = {};
+
+function previewLinks(group, text) {
   const lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
   if (lines.length === 0) return;
 
-  let added = 0;
-  const skipped = [];
+  const seen = new Set(group.links.map(l => l.url));
+  const items = [];
+  const invalid = [];
+  let duplicates = 0;
   for (const line of lines) {
     const url = normalizeUrl(line);
-    if (!url) { skipped.push(line); continue; }
-    const type = linkInfo(url).type;
-    const name = prompt(`Short name for this tab:\n${url}\n\n(Cancel to skip this link)`, type);
-    if (name === null) continue;
-    group.links.push({ id: uid(), url, name: name.trim() || type });
-    added++;
+    if (!url) { invalid.push(line); continue; }
+    if (seen.has(url)) { duplicates++; continue; }
+    seen.add(url);
+    items.push({ url, name: linkInfo(url).type });
   }
 
-  data.tabsSaved += added;
+  previews[group.id] = { items, invalid, duplicates };
+  render();
+}
+
+function renderPreview(group, preview) {
+  const box = el("div", { className: "preview" });
+  const n = preview.items.length;
+  box.append(el("p", { className: "small-heading",
+    textContent: n ? `Preview: ${n} new tab${n === 1 ? "" : "s"}. Rename any of them, then save.` : "No new links to add." }));
+
+  const notes = [];
+  if (preview.duplicates) notes.push(`${preview.duplicates} duplicate${preview.duplicates === 1 ? "" : "s"} skipped`);
+  if (preview.invalid.length) notes.push(`not a link, skipped: ${preview.invalid.join(", ")}`);
+  if (notes.length) box.append(el("p", { className: "muted preview-note", textContent: notes.join(" · ") }));
+
+  if (n) {
+    const strip = el("div", { className: "strip" });
+    preview.items.forEach(item => {
+      const info = linkInfo(item.url);
+      const input = el("input", { type: "text", value: item.name, title: item.url, ariaLabel: "Name for " + item.url });
+      input.oninput = () => { item.name = input.value; };
+      strip.append(el("div", { className: "tab preview-tab" },
+        el("div", { className: "tab-inner" },
+          logoFor(info),
+          el("div", { className: "type", textContent: info.type }),
+          input),
+        el("div", { className: "tab-tools" },
+          button("✕", () => {
+            preview.items = preview.items.filter(i => i !== item);
+            render();
+          }))));
+    });
+    const wrap = el("div", { className: "strip-wrap" }, strip);
+    strip.addEventListener("scroll", () => updateFade(wrap));
+    box.append(wrap);
+  }
+
+  const actions = el("div", { className: "row" });
+  if (n) {
+    actions.append(button(`Save ${n} tab${n === 1 ? "" : "s"}`, () => {
+      preview.items.forEach(item => {
+        group.links.push({ id: uid(), url: item.url, name: item.name.trim() || linkInfo(item.url).type });
+      });
+      data.tabsSaved += n;
+      delete previews[group.id];
+      save(); render();
+    }));
+  }
+  actions.append(button("Cancel", () => { delete previews[group.id]; render(); }, "secondary"));
+  box.append(actions);
+  return box;
+}
+
+/* ---------- Export / Import ---------- */
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = el("a", { href: URL.createObjectURL(blob), download: `tab-groups-${new Date().toISOString().slice(0, 10)}.json` });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// Rebuild imported data field by field, so a bad file can't break the page.
+function cleanImport(raw) {
+  if (!raw || !Array.isArray(raw.classes)) throw new Error("not a Tab Groups file");
+  const str = v => (typeof v === "string" ? v : "");
+  const classes = raw.classes.map(c => ({
+    id: uid(),
+    name: str(c.name) || "Untitled",
+    color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#1f3a5f",
+    paused: !!c.paused,
+    groups: (Array.isArray(c.groups) ? c.groups : []).map(g => ({
+      id: uid(),
+      name: str(g.name) || "Untitled",
+      due: /^\d{4}-\d{2}-\d{2}$/.test(g.due) ? g.due : null,
+      links: (Array.isArray(g.links) ? g.links : [])
+        .map(l => ({ url: normalizeUrl(str(l.url)), name: str(l.name) }))
+        .filter(l => l.url)
+        .map(l => ({ id: uid(), url: l.url, name: l.name || linkInfo(l.url).type })),
+    })),
+  }));
+  const count = classes.reduce((n, c) => n + c.groups.reduce((m, g) => m + g.links.length, 0), 0);
+  return {
+    classes,
+    tabsSaved: Number.isFinite(raw.tabsSaved) && raw.tabsSaved >= 0 ? Math.floor(raw.tabsSaved) : count,
+    hadGroups: !!raw.hadGroups || classes.some(c => c.groups.length),
+  };
+}
+
+async function importData(file) {
+  let imported;
+  try {
+    imported = cleanImport(JSON.parse(await file.text()));
+  } catch {
+    alert("Sorry, that file couldn't be imported. Choose a .json file made with the Export button.");
+    return;
+  }
+  const groupCount = imported.classes.reduce((n, c) => n + c.groups.length, 0);
+  if (!confirm(`Import ${imported.classes.length} class(es) with ${groupCount} tab group(s)? This replaces everything currently on this page.`)) return;
+  data = imported;
+  for (const id in previews) delete previews[id];
   save(); render();
-  if (skipped.length) alert("These lines weren't valid links and were skipped:\n" + skipped.join("\n"));
 }
 
 /* ---------- Page setup ---------- */
@@ -371,6 +475,14 @@ tip.hidden = localStorage.getItem(TIP_KEY) === "1";
 document.getElementById("tip-dismiss").onclick = () => {
   localStorage.setItem(TIP_KEY, "1");
   tip.hidden = true;
+};
+
+document.getElementById("export-btn").onclick = exportData;
+const importFile = document.getElementById("import-file");
+document.getElementById("import-btn").onclick = () => importFile.click();
+importFile.onchange = () => {
+  if (importFile.files[0]) importData(importFile.files[0]);
+  importFile.value = "";
 };
 
 window.addEventListener("resize", () => document.querySelectorAll(".strip-wrap").forEach(updateFade));
