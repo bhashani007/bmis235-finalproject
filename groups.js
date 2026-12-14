@@ -281,10 +281,17 @@ function renderSummary() {
   if (upcoming.length === 0) {
     list.append(el("li", { className: "muted", textContent: "Nothing due in the next 7 days." }));
   }
+  // Each row shows its tab group's color, the same way the card does:
+  // a dot in the card's color and a left edge in its darker stripe shade.
   upcoming.forEach(a => {
-    list.append(el("li", { className: dueStatus(a.due) },
+    const color = a.color || DEFAULT_COLOR;
+    const item = el("li", { className: dueStatus(a.due) },
+      el("span", { className: "dot", ariaHidden: "true" }),
       el("span", {}, el("strong", { textContent: a.name }), a.label ? ` · ${a.label}` : ""),
-      el("span", { className: "when", textContent: dueLabel(a.due) })));
+      el("span", { className: "when", textContent: dueLabel(a.due) }));
+    item.style.setProperty("--item-color", color);
+    item.style.setProperty("--item-stripe", darker(color));
+    list.append(item);
   });
 
   document.getElementById("tabs-saved").textContent = data.tabsSaved;
