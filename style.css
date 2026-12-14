@@ -188,6 +188,7 @@ label.small, span.small { font-size: 0.95rem; font-weight: 700; color: var(--mut
   margin-bottom: 1.75rem;
 }
 .tip p { margin: 0; flex: 1; }
+.tip.blocked { border: 2px solid var(--rose-dark); font-weight: 700; }
 .tip button.secondary { background: #fff; }
 .tip button.secondary:hover { background: #FFF5F9; }
 

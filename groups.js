@@ -2,7 +2,8 @@
 // All data is kept in this browser's localStorage.
 
 const DATA_KEY = "tabGroupsData";
-const TIP_KEY = "tabGroupsPopupTipSeen";
+const BANNER_KEY = "tabGroupsPopupBannerDismissed";
+const OLD_TIP_KEY = "tabGroupsPopupTipSeen"; // the earlier tip banner, now replaced
 const OLD_KEY = "tabGroups"; // data from the first version of the site
 
 // Card colors to pick from, matching the site palette.
@@ -224,8 +225,20 @@ function logoFor(info) {
   return box;
 }
 
+// Open each link in a new tab. window.open returns null when the browser
+// blocks the pop-up, so count those and show the banner if any were blocked.
+// ("noopener" isn't passed because it makes window.open always return null;
+// the new tab's link back to this page is cut right after opening instead.)
 function openTabs(urls) {
-  urls.forEach(url => window.open(url, "_blank", "noopener"));
+  let blocked = 0;
+  for (const url of urls) {
+    const tab = window.open(url, "_blank");
+    if (!tab) { blocked++; continue; }
+    try { tab.opener = null; } catch { /* ignore */ }
+  }
+  if (blocked) {
+    showBanner("Some tabs were blocked — please allow pop-ups for this site and try again.", true);
+  }
 }
 
 /* ---------- Helpers ---------- */
@@ -570,12 +583,25 @@ importFile.onchange = () => {
   importFile.value = "";
 };
 
-const tip = document.getElementById("tip");
-tip.hidden = localStorage.getItem(TIP_KEY) === "1";
-document.getElementById("tip-dismiss").onclick = () => {
-  localStorage.setItem(TIP_KEY, "1");
-  tip.hidden = true;
+// Pop-up banner: shown until "Got it" is clicked, and again whenever tabs are blocked.
+const banner = document.getElementById("popup-banner");
+
+function showBanner(text, blocked = false) {
+  document.getElementById("popup-banner-text").textContent = text;
+  banner.classList.toggle("blocked", blocked);
+  banner.hidden = false;
+  if (blocked) banner.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+document.getElementById("popup-banner-dismiss").onclick = () => {
+  localStorage.setItem(BANNER_KEY, "1");
+  banner.hidden = true;
 };
+
+localStorage.removeItem(OLD_TIP_KEY);
+if (localStorage.getItem(BANNER_KEY) !== "1") {
+  showBanner("✨ Before you start: allow pop-ups for this site so 'Open all tabs' can open all your links. In Chrome, click the pop-up icon at the right side of the address bar and choose 'Always allow.'");
+}
 
 window.addEventListener("resize", () => document.querySelectorAll(".strip-wrap").forEach(updateFade));
 
