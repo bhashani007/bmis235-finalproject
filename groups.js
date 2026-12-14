@@ -1,4 +1,5 @@
-// Tab Groups — all data is kept in this browser's localStorage.
+// Tab Groups — a list of assignments, each with its saved tabs.
+// All data is kept in this browser's localStorage.
 
 const DATA_KEY = "tabGroupsData";
 const TIP_KEY = "tabGroupsPopupTipSeen";
@@ -9,37 +10,43 @@ let data = load();
 /* ---------- Storage ---------- */
 
 function load() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(DATA_KEY));
-    if (saved && Array.isArray(saved.classes)) {
-      // Clean out fields from older versions (notes and paused classes were removed).
-      saved.classes.forEach(c => {
-        delete c.paused;
-        c.groups.forEach(g => delete g.note);
-      });
-      return saved;
-    }
-  } catch { /* fall through */ }
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(DATA_KEY)); } catch { /* ignore */ }
+  if (saved && (Array.isArray(saved.assignments) || Array.isArray(saved.classes))) {
+    return upgrade(saved);
+  }
 
-  const fresh = { classes: [], tabsSaved: 0, hadGroups: false };
+  const fresh = { assignments: [], tabsSaved: 0, hadGroups: false };
 
   // Bring over groups saved by the first version of the site, if any.
   try {
     const old = JSON.parse(localStorage.getItem(OLD_KEY));
     if (Array.isArray(old) && old.length) {
-      fresh.classes.push({
-        id: uid(), name: "My saved groups", color: "#a796c4",
-        groups: old.map(g => ({
-          id: uid(), name: g.name, due: null,
-          links: (g.links || []).map(url => ({ id: uid(), url, name: linkInfo(url).type })),
-        })),
-      });
+      fresh.assignments = old.map(g => ({
+        id: uid(), name: g.name, label: "", due: null,
+        links: (g.links || []).map(url => ({ id: uid(), url, name: linkInfo(url).type })),
+      }));
       fresh.tabsSaved = old.reduce((n, g) => n + (g.links || []).length, 0);
       fresh.hadGroups = true;
     }
   } catch { /* ignore */ }
 
   return fresh;
+}
+
+// Older versions grouped assignments under classes. Flatten them into one list,
+// keeping each class name as the assignment's label.
+function upgrade(saved) {
+  let assignments = Array.isArray(saved.assignments) ? saved.assignments : [];
+  if (Array.isArray(saved.classes)) {
+    saved.classes.forEach(c => (c.groups || []).forEach(g => {
+      assignments.push({ ...g, label: c.name === "My saved groups" ? "" : c.name });
+    }));
+  }
+  assignments = assignments.map(a => ({
+    id: a.id || uid(), name: a.name, label: a.label || "", due: a.due || null, links: a.links || [],
+  }));
+  return { assignments, tabsSaved: saved.tabsSaved || 0, hadGroups: !!saved.hadGroups };
 }
 
 function save() {
@@ -173,123 +180,97 @@ function button(text, onClick, className = "") {
   return b;
 }
 
-function allGroups() {
-  return data.classes.flatMap(c => c.groups.map(g => ({ group: g, cls: c })));
-}
-
 /* ---------- Rendering ---------- */
 
 function render() {
   renderSummary();
-  renderClasses();
-  document.getElementById("celebrate").hidden = !(data.hadGroups && allGroups().length === 0);
+  renderAssignments();
+  document.getElementById("celebrate").hidden = !(data.hadGroups && data.assignments.length === 0);
 }
 
 function renderSummary() {
   const list = document.getElementById("week-list");
   list.replaceChildren();
 
-  const upcoming = allGroups()
-    .filter(({ group }) => {
-      const n = daysUntil(group.due);
+  const upcoming = data.assignments
+    .filter(a => {
+      const n = daysUntil(a.due);
       return n !== null && n <= 7;
     })
-    .sort((a, b) => byDueDate(a.group, b.group));
+    .sort(byDueDate);
 
   if (upcoming.length === 0) {
     list.append(el("li", { className: "muted", textContent: "Nothing due in the next 7 days." }));
   }
-  upcoming.forEach(({ group, cls }) => {
-    const dot = el("span", { className: "dot" });
-    dot.style.background = cls.color;
-    list.append(el("li", { className: dueStatus(group.due) },
-      dot,
-      el("span", {}, el("strong", { textContent: group.name }), ` · ${cls.name}`),
-      el("span", { className: "when", textContent: dueLabel(group.due) })));
+  upcoming.forEach(a => {
+    list.append(el("li", { className: dueStatus(a.due) },
+      el("span", {}, el("strong", { textContent: a.name }), a.label ? ` · ${a.label}` : ""),
+      el("span", { className: "when", textContent: dueLabel(a.due) })));
   });
 
   document.getElementById("tabs-saved").textContent = data.tabsSaved;
 }
 
-function renderClasses() {
-  const container = document.getElementById("classes");
+function renderAssignments() {
+  const container = document.getElementById("assignments");
   container.replaceChildren();
 
-  data.classes.forEach(cls => {
-    const section = el("section", { className: "class" });
-    section.style.setProperty("--c", cls.color);
-
-    const deleteBtn = button("Delete class", () => {
-      if (confirm(`Delete the class "${cls.name}" and all of its tab groups?`)) {
-        data.classes = data.classes.filter(c => c !== cls);
-        save(); render();
-      }
-    }, "link-danger");
-
-    section.append(el("div", { className: "class-head" },
-      el("h2", { textContent: cls.name }), deleteBtn));
-
-    const body = el("div", { className: "class-body" });
-    const groups = [...cls.groups].sort(byDueDate);
-    if (groups.length === 0) {
-      body.append(el("p", { className: "muted", textContent: "No assignments yet. Add one below." }));
-    }
-    groups.forEach(group => body.append(renderGroup(cls, group)));
-    body.append(addGroupForm(cls));
-    section.append(body);
-
-    container.append(section);
-  });
+  if (data.assignments.length === 0 && !data.hadGroups) {
+    container.append(el("p", { className: "muted empty-list", textContent: "No assignments yet. Click \"+ Add assignment\" to start." }));
+  }
+  [...data.assignments].sort(byDueDate).forEach(a => container.append(renderAssignment(a)));
 
   // Fades need real sizes, so update them once the page is laid out.
   requestAnimationFrame(() => document.querySelectorAll(".strip-wrap").forEach(updateFade));
 }
 
-function renderGroup(cls, group) {
-  const card = el("div", { className: "group " + dueStatus(group.due) });
+function renderAssignment(assignment) {
+  const card = el("article", { className: "group " + dueStatus(assignment.due) });
 
-  card.append(el("div", { className: "group-head" },
-    el("h3", { textContent: group.name }),
-    el("span", { className: "due", textContent: dueLabel(group.due) })));
+  const head = el("div", { className: "group-head" }, el("h3", { textContent: assignment.name }));
+  if (assignment.label) head.append(el("span", { className: "label-pill", textContent: assignment.label }));
+  head.append(el("span", { className: "due", textContent: dueLabel(assignment.due) }));
+  card.append(head);
 
   // Horizontal strip of tab cards.
   const strip = el("div", { className: "strip" });
-  if (group.links.length === 0) {
+  if (assignment.links.length === 0) {
     strip.append(el("div", { className: "empty-strip", textContent: "No tabs saved yet." }));
   }
-  group.links.forEach(link => strip.append(renderTab(group, link)));
+  assignment.links.forEach(link => strip.append(renderTab(assignment, link)));
   const wrap = el("div", { className: "strip-wrap" }, strip);
   strip.addEventListener("scroll", () => updateFade(wrap));
   card.append(wrap);
 
-  // Paste box: open when the group has no tabs yet, or after "+ Add more tabs".
-  if (group.links.length === 0 || pasteOpen.has(group.id)) {
-    const pasteId = "paste-" + group.id;
+  // Paste box: open when there are no tabs yet, or after "+ Add more tabs".
+  if (assignment.links.length === 0 || pasteOpen.has(assignment.id)) {
+    const pasteId = "paste-" + assignment.id;
     const paste = el("textarea", { id: pasteId, placeholder: "Paste links here, one per line" });
     const actions = el("div", { className: "row" },
-      button("Done", () => saveLinks(group, paste.value)));
-    if (group.links.length > 0) {
-      actions.append(button("Cancel", () => { pasteOpen.delete(group.id); render(); }, "link-quiet"));
+      button("Done", () => saveLinks(assignment, paste.value)));
+    if (assignment.links.length > 0) {
+      actions.append(button("Cancel", () => { pasteOpen.delete(assignment.id); render(); }, "link-quiet"));
     }
     card.append(el("div", { className: "add-links" },
       el("label", { className: "small", htmlFor: pasteId, textContent: "Add tabs" }),
       paste, actions));
   } else {
     card.append(button("+ Add more tabs", () => {
-      pasteOpen.add(group.id);
+      pasteOpen.add(assignment.id);
       render();
-      document.getElementById("paste-" + group.id)?.focus();
+      document.getElementById("paste-" + assignment.id)?.focus();
     }, "add-more"));
   }
 
-  const openBtn = button("Open all tabs", () => openTabs(group.links.map(l => l.url)));
-  openBtn.disabled = group.links.length === 0;
+  const openBtn = button("Open all tabs", () => openTabs(assignment.links.map(l => l.url)));
+  openBtn.disabled = assignment.links.length === 0;
   card.append(el("div", { className: "group-actions" },
     openBtn,
     el("span", { className: "spacer" }),
     button("Assignment done ✓", async () => {
       if (await askYesCancel("Mark this assignment as complete? Its saved tabs will be removed.")) {
-        cls.groups = cls.groups.filter(g => g !== group);
+        data.assignments = data.assignments.filter(a => a !== assignment);
+        pasteOpen.delete(assignment.id);
         save(); render();
       }
     }, "secondary")));
@@ -297,7 +278,7 @@ function renderGroup(cls, group) {
   return card;
 }
 
-function renderTab(group, link) {
+function renderTab(assignment, link) {
   const info = linkInfo(link.url);
   const tab = el("div", { className: "tab" });
 
@@ -306,23 +287,24 @@ function renderTab(group, link) {
     el("div", { className: "type", textContent: info.type }),
     el("div", { className: "name", textContent: link.name })));
 
-  tab.append(el("div", { className: "tab-tools" },
-    button("✎", () => {
-      const name = prompt("Rename this tab:", link.name);
-      if (name === null) return;
-      link.name = name.trim() || linkInfo(link.url).type;
-      save(); render();
-    }),
-    button("✕", () => {
-      if (confirm(`Remove "${link.name}"?`)) {
-        group.links = group.links.filter(l => l !== link);
-        data.tabsSaved = Math.max(0, data.tabsSaved - 1);
-        save(); render();
-      }
-    })));
+  const rename = button("✎", () => {
+    const name = prompt("Rename this tab:", link.name);
+    if (name === null) return;
+    link.name = name.trim() || linkInfo(link.url).type;
+    save(); render();
+  });
+  rename.title = "Rename";
 
-  tab.querySelector(".tab-tools button").title = "Rename";
-  tab.querySelectorAll(".tab-tools button")[1].title = "Delete";
+  const remove = button("✕", () => {
+    if (confirm(`Remove "${link.name}"?`)) {
+      assignment.links = assignment.links.filter(l => l !== link);
+      data.tabsSaved = Math.max(0, data.tabsSaved - 1);
+      save(); render();
+    }
+  });
+  remove.title = "Delete";
+
+  tab.append(el("div", { className: "tab-tools" }, rename, remove));
   return tab;
 }
 
@@ -331,28 +313,40 @@ function updateFade(wrap) {
   wrap.classList.toggle("more", strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2);
 }
 
-function addGroupForm(cls) {
-  const name = el("input", { type: "text", placeholder: "Assignment name", required: true });
-  const due = el("input", { type: "date", required: true, title: "Due date" });
-  const form = el("form", { className: "row add-group" },
-    name, due, el("button", { type: "submit", textContent: "Add assignment" }));
-  form.onsubmit = e => {
-    e.preventDefault();
-    cls.groups.push({ id: uid(), name: name.value.trim(), due: due.value, links: [] });
-    data.hadGroups = true;
-    save(); render();
-  };
-  return form;
+/* ---------- Adding assignments and links ---------- */
+
+const addForm = document.getElementById("add-assignment-form");
+
+function showAddForm(show) {
+  addForm.hidden = !show;
+  if (show) {
+    addForm.reset();
+    document.getElementById("a-name").focus();
+  }
 }
 
-// Groups whose paste box was opened with "+ Add more tabs".
+addForm.onsubmit = e => {
+  e.preventDefault();
+  data.assignments.push({
+    id: uid(),
+    name: document.getElementById("a-name").value.trim(),
+    label: document.getElementById("a-label").value.trim(),
+    due: document.getElementById("a-due").value,
+    links: [],
+  });
+  data.hadGroups = true;
+  showAddForm(false);
+  save(); render();
+};
+
+// Assignments whose paste box was opened with "+ Add more tabs".
 const pasteOpen = new Set();
 
-// Save pasted links straight into the group as tab cards.
+// Save pasted links straight into the assignment as tab cards.
 // Blank lines and duplicates are ignored; each card's logo and type label
 // come from linkInfo(), which runs every time the cards are drawn.
-function saveLinks(group, text) {
-  const seen = new Set(group.links.map(l => l.url));
+function saveLinks(assignment, text) {
+  const seen = new Set(assignment.links.map(l => l.url));
   const invalid = [];
   let added = 0;
 
@@ -361,12 +355,12 @@ function saveLinks(group, text) {
     if (!url) { invalid.push(line); continue; }
     if (seen.has(url)) continue;
     seen.add(url);
-    group.links.push({ id: uid(), url, name: linkInfo(url).type });
+    assignment.links.push({ id: uid(), url, name: linkInfo(url).type });
     added++;
   }
 
   data.tabsSaved += added;
-  pasteOpen.delete(group.id);
+  pasteOpen.delete(assignment.id);
   save(); render();
   if (invalid.length) alert("These lines weren't links, so they were skipped:\n" + invalid.join("\n"));
 }
@@ -383,28 +377,29 @@ function exportData() {
 }
 
 // Rebuild imported data field by field, so a bad file can't break the page.
+// Files exported by the older class-based version are accepted too.
 function cleanImport(raw) {
-  if (!raw || !Array.isArray(raw.classes)) throw new Error("not a Tab Groups file");
+  if (!raw || !(Array.isArray(raw.assignments) || Array.isArray(raw.classes))) throw new Error("not a Tab Groups file");
   const str = v => (typeof v === "string" ? v : "");
-  const classes = raw.classes.map(c => ({
+  const source = Array.isArray(raw.assignments)
+    ? raw.assignments
+    : raw.classes.flatMap(c => (Array.isArray(c.groups) ? c.groups : []).map(g => ({ ...g, label: c.name })));
+
+  const assignments = source.map(a => ({
     id: uid(),
-    name: str(c.name) || "Untitled",
-    color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#a796c4",
-    groups: (Array.isArray(c.groups) ? c.groups : []).map(g => ({
-      id: uid(),
-      name: str(g.name) || "Untitled",
-      due: /^\d{4}-\d{2}-\d{2}$/.test(g.due) ? g.due : null,
-      links: (Array.isArray(g.links) ? g.links : [])
-        .map(l => ({ url: normalizeUrl(str(l.url)), name: str(l.name) }))
-        .filter(l => l.url)
-        .map(l => ({ id: uid(), url: l.url, name: l.name || linkInfo(l.url).type })),
-    })),
+    name: str(a.name) || "Untitled",
+    label: str(a.label).slice(0, 30),
+    due: /^\d{4}-\d{2}-\d{2}$/.test(a.due) ? a.due : null,
+    links: (Array.isArray(a.links) ? a.links : [])
+      .map(l => ({ url: normalizeUrl(str(l.url)), name: str(l.name) }))
+      .filter(l => l.url)
+      .map(l => ({ id: uid(), url: l.url, name: l.name || linkInfo(l.url).type })),
   }));
-  const count = classes.reduce((n, c) => n + c.groups.reduce((m, g) => m + g.links.length, 0), 0);
+  const count = assignments.reduce((n, a) => n + a.links.length, 0);
   return {
-    classes,
+    assignments,
     tabsSaved: Number.isFinite(raw.tabsSaved) && raw.tabsSaved >= 0 ? Math.floor(raw.tabsSaved) : count,
-    hadGroups: !!raw.hadGroups || classes.some(c => c.groups.length),
+    hadGroups: !!raw.hadGroups || assignments.length > 0,
   };
 }
 
@@ -416,8 +411,8 @@ async function importData(file) {
     alert("Sorry, that file couldn't be imported. Choose a .json file made with the Export button.");
     return;
   }
-  const groupCount = imported.classes.reduce((n, c) => n + c.groups.length, 0);
-  if (!confirm(`Import ${imported.classes.length} class(es) with ${groupCount} tab group(s)? This replaces everything currently on this page.`)) return;
+  const n = imported.assignments.length;
+  if (!confirm(`Import ${n} assignment${n === 1 ? "" : "s"}? This replaces everything currently on this page.`)) return;
   data = imported;
   pasteOpen.clear();
   save(); render();
@@ -425,21 +420,8 @@ async function importData(file) {
 
 /* ---------- Page setup ---------- */
 
-document.getElementById("add-class").onsubmit = e => {
-  e.preventDefault();
-  const name = document.getElementById("class-name");
-  const color = document.getElementById("class-color");
-  data.classes.push({ id: uid(), name: name.value.trim(), color: color.value, groups: [] });
-  name.value = "";
-  save(); render();
-};
-
-const tip = document.getElementById("tip");
-tip.hidden = localStorage.getItem(TIP_KEY) === "1";
-document.getElementById("tip-dismiss").onclick = () => {
-  localStorage.setItem(TIP_KEY, "1");
-  tip.hidden = true;
-};
+document.getElementById("add-assignment-btn").onclick = () => showAddForm(addForm.hidden);
+document.getElementById("add-cancel").onclick = () => showAddForm(false);
 
 document.getElementById("export-btn").onclick = exportData;
 const importFile = document.getElementById("import-file");
@@ -449,6 +431,14 @@ importFile.onchange = () => {
   importFile.value = "";
 };
 
+const tip = document.getElementById("tip");
+tip.hidden = localStorage.getItem(TIP_KEY) === "1";
+document.getElementById("tip-dismiss").onclick = () => {
+  localStorage.setItem(TIP_KEY, "1");
+  tip.hidden = true;
+};
+
 window.addEventListener("resize", () => document.querySelectorAll(".strip-wrap").forEach(updateFade));
 
+save(); // store any upgrade from an older version
 render();
