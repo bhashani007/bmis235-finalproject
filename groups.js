@@ -12,7 +12,11 @@ function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(DATA_KEY));
     if (saved && Array.isArray(saved.classes)) {
-      saved.classes.forEach(c => c.groups.forEach(g => delete g.note)); // notes were removed
+      // Clean out fields from older versions (notes and paused classes were removed).
+      saved.classes.forEach(c => {
+        delete c.paused;
+        c.groups.forEach(g => delete g.note);
+      });
       return saved;
     }
   } catch { /* fall through */ }
@@ -24,7 +28,7 @@ function load() {
     const old = JSON.parse(localStorage.getItem(OLD_KEY));
     if (Array.isArray(old) && old.length) {
       fresh.classes.push({
-        id: uid(), name: "My saved groups", color: "#a796c4", paused: false,
+        id: uid(), name: "My saved groups", color: "#a796c4",
         groups: old.map(g => ({
           id: uid(), name: g.name, due: null,
           links: (g.links || []).map(url => ({ id: uid(), url, name: linkInfo(url).type })),
@@ -145,6 +149,18 @@ function openTabs(urls) {
 
 /* ---------- Helpers ---------- */
 
+// Show a Yes / Cancel dialog. Resolves to true only when Yes is clicked.
+function askYesCancel(message) {
+  const dialog = document.getElementById("confirm-dialog");
+  document.getElementById("confirm-message").textContent = message;
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "yes"), { once: true });
+    dialog.returnValue = "";
+    dialog.showModal();
+    document.getElementById("confirm-cancel").focus(); // safe default
+  });
+}
+
 function el(tag, props = {}, ...children) {
   const node = Object.assign(document.createElement(tag), props);
   node.append(...children);
@@ -200,16 +216,8 @@ function renderClasses() {
   container.replaceChildren();
 
   data.classes.forEach(cls => {
-    const section = el("section", { className: "class" + (cls.paused ? " paused" : "") });
+    const section = el("section", { className: "class" });
     section.style.setProperty("--c", cls.color);
-
-    const pauseBtn = cls.paused
-      ? button("Resume class", () => {
-          cls.paused = false;
-          save(); render();
-          openTabs(cls.groups.flatMap(g => g.links.map(l => l.url)));
-        })
-      : button("Pause class", () => { cls.paused = true; save(); render(); }, "secondary");
 
     const deleteBtn = button("Delete class", () => {
       if (confirm(`Delete the class "${cls.name}" and all of its tab groups?`)) {
@@ -219,7 +227,7 @@ function renderClasses() {
     }, "link-danger");
 
     section.append(el("div", { className: "class-head" },
-      el("h2", { textContent: cls.name }), pauseBtn, deleteBtn));
+      el("h2", { textContent: cls.name }), deleteBtn));
 
     const body = el("div", { className: "class-body" });
     const groups = [...cls.groups].sort(byDueDate);
@@ -279,8 +287,8 @@ function renderGroup(cls, group) {
   card.append(el("div", { className: "group-actions" },
     openBtn,
     el("span", { className: "spacer" }),
-    button("Assignment done ✓", () => {
-      if (confirm(`Mark "${group.name}" as done? This removes the group.`)) {
+    button("Assignment done ✓", async () => {
+      if (await askYesCancel("Mark this assignment as complete? Its saved tabs will be removed.")) {
         cls.groups = cls.groups.filter(g => g !== group);
         save(); render();
       }
@@ -382,7 +390,6 @@ function cleanImport(raw) {
     id: uid(),
     name: str(c.name) || "Untitled",
     color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#a796c4",
-    paused: !!c.paused,
     groups: (Array.isArray(c.groups) ? c.groups : []).map(g => ({
       id: uid(),
       name: str(g.name) || "Untitled",
@@ -422,7 +429,7 @@ document.getElementById("add-class").onsubmit = e => {
   e.preventDefault();
   const name = document.getElementById("class-name");
   const color = document.getElementById("class-color");
-  data.classes.push({ id: uid(), name: name.value.trim(), color: color.value, paused: false, groups: [] });
+  data.classes.push({ id: uid(), name: name.value.trim(), color: color.value, groups: [] });
   name.value = "";
   save(); render();
 };
