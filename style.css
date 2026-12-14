@@ -158,8 +158,9 @@ label.small, span.small { font-size: 0.95rem; font-weight: 700; color: var(--mut
 .row input[type="text"] { flex: 1; min-width: 10rem; }
 
 /* Home page "Did it work?" */
-.results dt { font-weight: 700; }
-.results dd { margin: 0 0 1rem; color: var(--muted); font-style: italic; }
+.results dt { font-weight: 700; margin-bottom: 0.25rem; }
+.results dd { margin: 0 0 1.4rem; }
+.results dd p { margin: 0; }
 .results dd:last-child { margin-bottom: 0; }
 
 /* ---------- Groups page ---------- */
