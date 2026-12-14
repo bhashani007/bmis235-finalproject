@@ -569,6 +569,20 @@ html.slides { font-size: clamp(13px, min(1.22vw, 2.15vh), 46px); }
 .big-card.takeaways { background: var(--lavender-tint); border: 3px solid var(--lavender); color: var(--text); }
 .big-card.takeaways:hover { color: var(--text); }
 
+/* Subtle "Back to home" link in the slide's top-left corner (kept out of the layout) */
+.slide-page main.slide { position: relative; }
+.slide-home {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.9rem;
+  font-family: var(--serif);
+  font-size: 0.85rem;
+  color: var(--text);
+  text-decoration: none;
+  opacity: 0.8;
+}
+.slide-home:hover, .slide-home:focus-visible { color: var(--rose); opacity: 1; text-decoration: underline; }
+
 /* Takeaways slide */
 .slide-back { font-size: 1.25rem; font-weight: 700; padding: 0.5rem 1.4rem; }
 .takeaway-grid {
