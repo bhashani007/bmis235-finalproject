@@ -230,10 +230,15 @@ function openTabs(urls) {
 
 /* ---------- Helpers ---------- */
 
-// Show a Yes / Cancel dialog. Resolves to true only when Yes is clicked.
-function askYesCancel(message) {
+// Show a confirm / Cancel dialog with a question and a smaller line under it.
+// Resolves to true only when the confirm button is clicked.
+function askYesCancel(message, detail = "", yesLabel = "Yes") {
   const dialog = document.getElementById("confirm-dialog");
   document.getElementById("confirm-message").textContent = message;
+  const detailEl = document.getElementById("confirm-detail");
+  detailEl.textContent = detail;
+  detailEl.hidden = !detail;
+  document.getElementById("confirm-yes").textContent = yesLabel;
   return new Promise(resolve => {
     dialog.addEventListener("close", () => resolve(dialog.returnValue === "yes"), { once: true });
     dialog.returnValue = "";
@@ -356,7 +361,7 @@ function renderAssignment(assignment) {
     openBtn,
     el("span", { className: "spacer" }),
     button("Tab group done ✓", async () => {
-      if (await askYesCancel("Mark this tab group as complete? Its saved tabs will be removed.")) {
+      if (await askYesCancel("Done with these tabs?", "This tab group and its saved links will be removed.", "Yes, I'm done")) {
         data.assignments = data.assignments.filter(a => a !== assignment);
         pasteOpen.delete(assignment.id);
         save(); render();
