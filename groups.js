@@ -5,6 +5,17 @@ const DATA_KEY = "tabGroupsData";
 const TIP_KEY = "tabGroupsPopupTipSeen";
 const OLD_KEY = "tabGroups"; // data from the first version of the site
 
+// Card colors to pick from, matching the site palette.
+const SWATCHES = [
+  { name: "Rose", value: "#D3698B" },
+  { name: "Lavender", value: "#A796C4" },
+  { name: "Blush pink", value: "#FCDAE6" },
+  { name: "Deep plum", value: "#4A3B5C" },
+  { name: "Sage green", value: "#A8C3A0" },
+  { name: "Soft peach", value: "#F6C9A8" },
+];
+const DEFAULT_COLOR = SWATCHES[0].value;
+
 let data = load();
 
 /* ---------- Storage ---------- */
@@ -23,7 +34,7 @@ function load() {
     const old = JSON.parse(localStorage.getItem(OLD_KEY));
     if (Array.isArray(old) && old.length) {
       fresh.assignments = old.map(g => ({
-        id: uid(), name: g.name, label: "", due: null,
+        id: uid(), name: g.name, label: "", due: null, color: DEFAULT_COLOR,
         links: (g.links || []).map(url => ({ id: uid(), url, name: linkInfo(url).type })),
       }));
       fresh.tabsSaved = old.reduce((n, g) => n + (g.links || []).length, 0);
@@ -44,7 +55,8 @@ function upgrade(saved) {
     }));
   }
   assignments = assignments.map(a => ({
-    id: a.id || uid(), name: a.name, label: a.label || "", due: a.due || null, links: a.links || [],
+    id: a.id || uid(), name: a.name, label: a.label || "", due: a.due || null,
+    color: validColor(a.color) || DEFAULT_COLOR, links: a.links || [],
   }));
   return { assignments, tabsSaved: saved.tabsSaved || 0, hadGroups: !!saved.hadGroups };
 }
@@ -93,6 +105,68 @@ function byDueDate(a, b) {
   if (!a.due) return 1;
   if (!b.due) return -1;
   return a.due.localeCompare(b.due);
+}
+
+/* ---------- Colors ---------- */
+
+function validColor(c) {
+  return typeof c === "string" && /^#[0-9a-f]{6}$/i.test(c) ? c.toUpperCase() : null;
+}
+
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => {
+    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a, b) {
+  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+
+// White text on dark colors, deep plum text on light ones: whichever reads better.
+function textOn(bg) {
+  return contrast(bg, "#FFFFFF") >= contrast(bg, "#4A3B5C") ? "#FFFFFF" : "#4A3B5C";
+}
+
+// A slightly darker shade of a color, used for the card's top stripe.
+function darker(hex, amount = 0.18) {
+  const c = [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - amount)));
+  return "#" + c.map(v => v.toString(16).padStart(2, "0")).join("");
+}
+
+// Round swatches plus a "custom" color picker. Returns the element and a way to read the choice.
+let pickerCount = 0;
+function colorPicker(initial = DEFAULT_COLOR) {
+  const name = "color-" + ++pickerCount;
+  const start = validColor(initial) || DEFAULT_COLOR;
+  const isPreset = SWATCHES.some(s => s.value === start);
+  const box = el("div", { className: "swatches", role: "radiogroup", ariaLabel: "Color" });
+
+  SWATCHES.forEach(sw => {
+    const radio = el("input", { type: "radio", name, value: sw.value, checked: sw.value === start, className: "sr-only" });
+    const dot = el("span", { className: "swatch" });
+    dot.style.background = sw.value;
+    box.append(el("label", { className: "swatch-option", title: sw.name }, radio, dot,
+      el("span", { className: "sr-only", textContent: sw.name })));
+  });
+
+  const customRadio = el("input", { type: "radio", name, value: "custom", checked: !isPreset, className: "sr-only" });
+  const customInput = el("input", { type: "color", value: start.toLowerCase(), className: "custom-color", title: "Pick a custom color" });
+  customInput.oninput = () => { customRadio.checked = true; };
+  box.append(el("label", { className: "swatch-option custom", title: "Custom color" },
+    customRadio, customInput, el("span", { className: "custom-text", textContent: "Custom" })));
+
+  return {
+    el: box,
+    get value() {
+      const picked = box.querySelector(`input[name="${name}"]:checked`);
+      if (!picked || picked.value === "custom") return validColor(customInput.value) || DEFAULT_COLOR;
+      return picked.value;
+    },
+  };
 }
 
 /* ---------- Links ---------- */
@@ -225,12 +299,26 @@ function renderAssignments() {
 }
 
 function renderAssignment(assignment) {
+  const color = assignment.color || DEFAULT_COLOR;
   const card = el("article", { className: "group " + dueStatus(assignment.due) });
+  card.style.setProperty("--group-color", color);
+  card.style.setProperty("--group-stripe", darker(color));
+  card.style.setProperty("--group-text", textOn(color));
 
-  const head = el("div", { className: "group-head" }, el("h3", { textContent: assignment.name }));
-  if (assignment.label) head.append(el("span", { className: "label-pill", textContent: assignment.label }));
-  head.append(el("span", { className: "due", textContent: dueLabel(assignment.due) }));
-  card.append(head);
+  if (editing === assignment.id) {
+    card.append(renderEditForm(assignment));
+  } else {
+    const edit = button("✏️", () => { editing = assignment.id; render(); }, "edit-btn");
+    edit.title = "Edit tab group";
+    edit.ariaLabel = "Edit " + assignment.name;
+    const head = el("div", { className: "group-head" }, el("h3", { textContent: assignment.name }));
+    if (assignment.label) head.append(el("span", { className: "label-pill", textContent: assignment.label }));
+    head.append(el("span", { className: "due", textContent: dueLabel(assignment.due) }), el("span", { className: "spacer" }), edit);
+    card.append(head);
+  }
+
+  const body = el("div", { className: "group-body" });
+  card.append(body);
 
   // Horizontal strip of tab cards.
   const strip = el("div", { className: "strip" });
@@ -240,7 +328,7 @@ function renderAssignment(assignment) {
   assignment.links.forEach(link => strip.append(renderTab(assignment, link)));
   const wrap = el("div", { className: "strip-wrap" }, strip);
   strip.addEventListener("scroll", () => updateFade(wrap));
-  card.append(wrap);
+  body.append(wrap);
 
   // Paste box: open when there are no tabs yet, or after "+ Add more tabs".
   if (assignment.links.length === 0 || pasteOpen.has(assignment.id)) {
@@ -251,11 +339,11 @@ function renderAssignment(assignment) {
     if (assignment.links.length > 0) {
       actions.append(button("Cancel", () => { pasteOpen.delete(assignment.id); render(); }, "link-quiet"));
     }
-    card.append(el("div", { className: "add-links" },
+    body.append(el("div", { className: "add-links" },
       el("label", { className: "small", htmlFor: pasteId, textContent: "Add tabs" }),
       paste, actions));
   } else {
-    card.append(button("+ Add more tabs", () => {
+    body.append(button("+ Add more tabs", () => {
       pasteOpen.add(assignment.id);
       render();
       document.getElementById("paste-" + assignment.id)?.focus();
@@ -264,7 +352,7 @@ function renderAssignment(assignment) {
 
   const openBtn = button("Open all tabs", () => openTabs(assignment.links.map(l => l.url)));
   openBtn.disabled = assignment.links.length === 0;
-  card.append(el("div", { className: "group-actions" },
+  body.append(el("div", { className: "group-actions" },
     openBtn,
     el("span", { className: "spacer" }),
     button("Tab group done ✓", async () => {
@@ -276,6 +364,39 @@ function renderAssignment(assignment) {
     }, "secondary")));
 
   return card;
+}
+
+// The tab group whose edit form is open, if any.
+let editing = null;
+
+function renderEditForm(assignment) {
+  const id = assignment.id;
+  const name = el("input", { type: "text", id: "edit-name-" + id, value: assignment.name, required: true });
+  const due = el("input", { type: "date", id: "edit-due-" + id, value: assignment.due || "", required: true });
+  const label = el("input", { type: "text", id: "edit-label-" + id, value: assignment.label || "", maxLength: 30, placeholder: "e.g. BMIS 235" });
+  const picker = colorPicker(assignment.color);
+
+  const field = (input, text, wide) => el("div", { className: "field" + (wide ? " field-wide" : "") },
+    el("label", { className: "small", htmlFor: input.id, textContent: text }), input);
+
+  const form = el("form", { className: "edit-form" },
+    el("div", { className: "fields" }, field(name, "Tab group name", true), field(due, "Due date"), field(label, "Class (optional)")),
+    el("div", { className: "field" }, el("span", { className: "small", textContent: "Color" }), picker.el),
+    el("div", { className: "row" },
+      el("button", { type: "submit", textContent: "Save" }),
+      button("Cancel", () => { editing = null; render(); }, "link-quiet")));
+
+  form.onsubmit = e => {
+    e.preventDefault();
+    assignment.name = name.value.trim() || assignment.name;
+    assignment.due = due.value || assignment.due;
+    assignment.label = label.value.trim();
+    assignment.color = picker.value;
+    editing = null;
+    save(); render();
+  };
+  requestAnimationFrame(() => name.focus());
+  return form;
 }
 
 function renderTab(assignment, link) {
@@ -316,11 +437,14 @@ function updateFade(wrap) {
 /* ---------- Adding assignments and links ---------- */
 
 const addForm = document.getElementById("add-assignment-form");
+let addPicker = null;
 
 function showAddForm(show) {
   addForm.hidden = !show;
   if (show) {
     addForm.reset();
+    addPicker = colorPicker(DEFAULT_COLOR); // starts on rose each time
+    document.getElementById("a-color").replaceChildren(addPicker.el);
     document.getElementById("a-name").focus();
   }
 }
@@ -332,6 +456,7 @@ addForm.onsubmit = e => {
     name: document.getElementById("a-name").value.trim(),
     label: document.getElementById("a-label").value.trim(),
     due: document.getElementById("a-due").value,
+    color: addPicker ? addPicker.value : DEFAULT_COLOR,
     links: [],
   });
   data.hadGroups = true;
@@ -390,6 +515,7 @@ function cleanImport(raw) {
     name: str(a.name) || "Untitled",
     label: str(a.label).slice(0, 30),
     due: /^\d{4}-\d{2}-\d{2}$/.test(a.due) ? a.due : null,
+    color: validColor(a.color) || DEFAULT_COLOR,
     links: (Array.isArray(a.links) ? a.links : [])
       .map(l => ({ url: normalizeUrl(str(l.url)), name: str(l.name) }))
       .filter(l => l.url)
@@ -415,6 +541,7 @@ async function importData(file) {
   if (!confirm(`Import ${n} tab group${n === 1 ? "" : "s"}? This replaces everything currently on this page.`)) return;
   data = imported;
   pasteOpen.clear();
+  editing = null;
   save(); render();
 }
 
