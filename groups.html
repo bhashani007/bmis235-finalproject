@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My Tab Groups</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <a class="back" href="index.html">← Home</a>
+    <h1>My Tab Groups</h1>
+
+    <div id="tip" class="tip" hidden>
+      <p>💡 <strong>Tip:</strong> When you open several tabs at once, your browser may ask you to allow pop-ups for this site. Choose "Always allow" so all your tabs can open.</p>
+      <button type="button" id="tip-dismiss" class="secondary">Got it</button>
+    </div>
+
+    <section class="panel summary">
+      <h2>This week</h2>
+      <ul id="week-list"></ul>
+      <p class="counter">Tabs saved so you could close them: <span id="tabs-saved">0</span></p>
+    </section>
+
+    <div id="celebrate" class="panel celebrate" hidden>You've completed all your work! 🎉</div>
+
+    <div id="classes"></div>
+
+    <section class="panel">
+      <label class="small" for="class-name">Add a class</label>
+      <form id="add-class" class="row">
+        <input type="text" id="class-name" placeholder="Class name (e.g. BMIS 235)" required>
+        <input type="color" id="class-color" value="#1f3a5f" title="Class color">
+        <button type="submit">Add class</button>
+      </form>
+    </section>
+  </main>
+
+  <footer>
+    <p>Blina Hashani</p>
+  </footer>
+
+  <script src="groups.js"></script>
+</body>
+</html>
