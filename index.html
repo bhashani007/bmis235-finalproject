@@ -15,25 +15,87 @@
       flex-direction: column;
       min-height: 100vh;
     }
-    header {
-      background: #1f3a5f;
-      color: #fff;
-      padding: 1rem 2rem;
-    }
-    nav a {
-      color: #fff;
-      text-decoration: none;
-      margin-right: 1.5rem;
-    }
-    nav a:hover { text-decoration: underline; }
     main {
       flex: 1;
+      width: 100%;
       max-width: 800px;
       margin: 0 auto;
-      padding: 3rem 2rem;
+      padding: 2rem;
     }
-    h1 { font-size: 2.25rem; margin-bottom: 1rem; color: #1f3a5f; }
+    section { margin-bottom: 3rem; }
+    h2 {
+      font-size: 1.75rem;
+      color: #1f3a5f;
+      margin-bottom: 0.75rem;
+      border-bottom: 2px solid #1f3a5f;
+      padding-bottom: 0.25rem;
+    }
     p { margin-bottom: 1rem; }
+
+    /* Tab Groups app */
+    .app {
+      background: #fff;
+      border: 1px solid #dde1e7;
+      border-radius: 8px;
+      padding: 1.25rem;
+    }
+    .app form { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .app input {
+      flex: 1;
+      min-width: 0;
+      padding: 0.5rem 0.65rem;
+      font: inherit;
+      border: 1px solid #c5ccd6;
+      border-radius: 6px;
+    }
+    .app button {
+      font: inherit;
+      padding: 0.5rem 0.9rem;
+      border: none;
+      border-radius: 6px;
+      background: #1f3a5f;
+      color: #fff;
+      cursor: pointer;
+    }
+    .app button:hover { background: #2c5282; }
+    .app button.secondary { background: #e6eaf0; color: #1f3a5f; }
+    .app button.secondary:hover { background: #d5dce6; }
+    .app button.danger { background: transparent; color: #b42318; padding: 0.25rem 0.5rem; }
+    .app button.danger:hover { background: #fdecea; }
+    .group {
+      border: 1px solid #dde1e7;
+      border-radius: 8px;
+      padding: 1rem;
+      margin-top: 1rem;
+    }
+    .group-head {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .group-head h3 { flex: 1; font-size: 1.15rem; }
+    .group ul { list-style: none; margin-bottom: 0.75rem; }
+    .group li {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.25rem 0;
+      border-bottom: 1px solid #f0f2f5;
+    }
+    .group li a {
+      flex: 1;
+      color: #2c5282;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .empty { color: #667085; font-style: italic; margin: 1rem 0 0; }
+
+    .results dt { font-weight: 600; }
+    .results dd { margin: 0 0 1rem; color: #667085; }
+
     footer {
       background: #1f3a5f;
       color: #fff;
@@ -44,20 +106,112 @@
   </style>
 </head>
 <body>
-  <header>
-    <nav>
-      <a href="index.html">Home</a>
-    </nav>
-  </header>
-
   <main>
-    <h1>Welcome</h1>
-    <p>This is the home page for my BMIS 235 final project.</p>
-    <p>More content coming soon.</p>
+    <section>
+      <h2>The Problem</h2>
+      <p>The problem I am facing is having way too many tabs open on my computer at one time. A solution I think could help solve it is building a website that stores all of my tab groups in links. This would give me a place to keep them without having them running on my computer all the time.</p>
+    </section>
+
+    <section>
+      <h2>The Solution</h2>
+      <div class="app">
+        <form id="new-group">
+          <input id="group-name" type="text" placeholder="New tab group name (e.g. Homework)" required>
+          <button type="submit">Add group</button>
+        </form>
+        <div id="groups"></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Did it work?</h2>
+      <dl class="results">
+        <dt>How it was used, and by whom:</dt>
+        <dd>Coming soon</dd>
+        <dt>Did it fix the problem? How do you know:</dt>
+        <dd>Coming soon</dd>
+        <dt>What you changed after testing:</dt>
+        <dd>Coming soon</dd>
+      </dl>
+    </section>
   </main>
 
   <footer>
-    <p>&copy; 2026 Blina Hashani</p>
+    <p>Blina Hashani</p>
   </footer>
+
+  <script>
+    const STORAGE_KEY = "tabGroups";
+    let groups = load();
+
+    function load() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; }
+      catch { return []; }
+    }
+    function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(groups)); }
+
+    function normalizeUrl(url) {
+      url = url.trim();
+      if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+      return url;
+    }
+
+    function el(tag, props = {}, ...children) {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    }
+
+    function render() {
+      const container = document.getElementById("groups");
+      container.replaceChildren();
+      if (groups.length === 0) {
+        container.append(el("p", { className: "empty", textContent: "No tab groups yet. Add one above." }));
+        return;
+      }
+      groups.forEach((group, gi) => {
+        const openAll = el("button", { className: "secondary", textContent: "Open all", type: "button" });
+        openAll.onclick = () => group.links.forEach(link => window.open(link, "_blank", "noopener"));
+        openAll.disabled = group.links.length === 0;
+
+        const del = el("button", { className: "danger", textContent: "Delete group", type: "button" });
+        del.onclick = () => {
+          if (confirm(`Delete the "${group.name}" group?`)) { groups.splice(gi, 1); save(); render(); }
+        };
+
+        const list = el("ul");
+        group.links.forEach((link, li) => {
+          const remove = el("button", { className: "danger", textContent: "✕", type: "button", title: "Remove link" });
+          remove.onclick = () => { group.links.splice(li, 1); save(); render(); };
+          list.append(el("li", {},
+            el("a", { href: link, textContent: link, target: "_blank", rel: "noopener" }),
+            remove));
+        });
+
+        const input = el("input", { type: "text", placeholder: "Paste a link", required: true });
+        const form = el("form", {}, input, el("button", { type: "submit", textContent: "Add link" }));
+        form.onsubmit = e => {
+          e.preventDefault();
+          group.links.push(normalizeUrl(input.value));
+          save(); render();
+        };
+
+        container.append(el("div", { className: "group" },
+          el("div", { className: "group-head" },
+            el("h3", { textContent: `${group.name} (${group.links.length})` }), openAll, del),
+          list, form));
+      });
+    }
+
+    document.getElementById("new-group").onsubmit = e => {
+      e.preventDefault();
+      const input = document.getElementById("group-name");
+      groups.push({ name: input.value.trim(), links: [] });
+      input.value = "";
+      save(); render();
+    };
+
+    render();
+  </script>
 </body>
 </html>
