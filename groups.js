@@ -24,7 +24,7 @@ function load() {
     const old = JSON.parse(localStorage.getItem(OLD_KEY));
     if (Array.isArray(old) && old.length) {
       fresh.classes.push({
-        id: uid(), name: "My saved groups", color: "#7c3aed", paused: false,
+        id: uid(), name: "My saved groups", color: "#a796c4", paused: false,
         groups: old.map(g => ({
           id: uid(), name: g.name, due: null,
           links: (g.links || []).map(url => ({ id: uid(), url, name: linkInfo(url).type })),
@@ -259,7 +259,7 @@ function renderGroup(cls, group) {
     const pasteId = "paste-" + group.id;
     const paste = el("textarea", { id: pasteId, placeholder: "Paste links here, one per line" });
     const actions = el("div", { className: "row" },
-      button("Done", () => saveLinks(group, paste.value), "secondary"));
+      button("Done", () => saveLinks(group, paste.value)));
     if (group.links.length > 0) {
       actions.append(button("Cancel", () => { pasteOpen.delete(group.id); render(); }, "link-quiet"));
     }
@@ -381,7 +381,7 @@ function cleanImport(raw) {
   const classes = raw.classes.map(c => ({
     id: uid(),
     name: str(c.name) || "Untitled",
-    color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#7c3aed",
+    color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : "#a796c4",
     paused: !!c.paused,
     groups: (Array.isArray(c.groups) ? c.groups : []).map(g => ({
       id: uid(),
