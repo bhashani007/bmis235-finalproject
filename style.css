@@ -496,3 +496,114 @@ button.add-more {
   white-space: nowrap;
   border: 0;
 }
+
+/* ---------- Presentation slides ---------- */
+/* Everything is sized from the screen, so a slide fits a laptop or projector without scrolling. */
+html.slides { font-size: clamp(13px, min(1.22vw, 2.15vh), 46px); }
+
+.slide-page main.slide {
+  max-width: none;
+  padding: 1.6rem 3rem 1.4rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+}
+.slide-page footer { padding: 0.55rem; font-size: 1.1rem; }
+
+.slide-top { display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
+.slide-title { font-size: 3.9rem; margin: 0; line-height: 1.15; }
+.slide-title .sparkle { font-size: 2.4rem; }
+.slide-name {
+  margin: 0 0 0 auto;
+  font-size: 1.9rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.slide-card {
+  background: var(--card);
+  border: 1.5px solid var(--blush);
+  border-radius: 28px;
+  box-shadow: var(--shadow);
+  padding: 1.4rem 2rem 1.5rem;
+}
+.slide-card h2 {
+  font-size: 3.2rem;
+  border-bottom: 2px dotted var(--lavender);
+  padding-bottom: 0.1rem;
+  margin-bottom: 0.9rem;
+}
+
+/* Landing slide: problem on the left, two big link cards on the right */
+.slide-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.6fr 1fr;
+  gap: 2rem;
+  min-height: 0;
+}
+.slide-list dt { font-size: 1.45rem; font-weight: 700; }
+.slide-list dd { font-size: 1.45rem; line-height: 1.4; margin: 0.1rem 0 0.9rem; }
+.slide-list dd:last-child { margin-bottom: 0; }
+
+.slide-links { display: grid; grid-template-rows: 1fr 1fr; gap: 1.6rem; }
+.big-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 1.5rem 2.2rem;
+  border-radius: 28px;
+  text-decoration: none;
+  box-shadow: var(--shadow);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.big-card:hover, .big-card:focus-visible {
+  transform: translateY(-4px);
+  box-shadow: 0 10px 28px rgba(184, 77, 114, 0.28);
+}
+.big-card-title { font-family: var(--script); font-size: 4rem; line-height: 1.1; white-space: nowrap; }
+.big-card-sub { font-size: 1.55rem; font-weight: 700; }
+.big-card.solution { background: var(--rose-dark); color: #fff; }
+.big-card.solution:hover { color: #fff; }
+.big-card.takeaways { background: var(--lavender-tint); border: 3px solid var(--lavender); color: var(--text); }
+.big-card.takeaways:hover { color: var(--text); }
+
+/* Takeaways slide */
+.slide-back { font-size: 1.25rem; font-weight: 700; padding: 0.5rem 1.4rem; }
+.takeaway-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.8rem;
+  min-height: 0;
+}
+.takeaway { display: flex; flex-direction: column; border-top: 8px solid var(--rose); }
+.takeaway:nth-child(2) { border-top-color: var(--lavender); }
+.takeaway:nth-child(3) { border-top-color: #A8C3A0; }
+.slide-card h2.takeaway-label {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 2rem;
+  line-height: 1.25;
+  color: var(--rose-dark);
+  border: none;
+  padding: 0;
+  margin-bottom: 0.9rem;
+}
+.takeaway p { font-size: 1.85rem; line-height: 1.45; margin: 0; }
+
+/* Small screens: stack and allow scrolling */
+@media (max-width: 760px) {
+  html.slides { font-size: 15px; }
+  .slide-grid, .takeaway-grid { grid-template-columns: 1fr; }
+  .slide-page main.slide { padding: 1.25rem; }
+}
+
+/* Small "back" links */
+.back-links { display: flex; gap: 1.25rem; flex-wrap: wrap; margin-bottom: 0.5rem; }
+.back-links .back { margin: 0; }
+
+/* Home page header with Presentation button */
+.home-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+.home-head .site-title { margin: 0; }
