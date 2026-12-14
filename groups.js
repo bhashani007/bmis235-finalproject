@@ -254,16 +254,24 @@ function renderGroup(cls, group) {
   strip.addEventListener("scroll", () => updateFade(wrap));
   card.append(wrap);
 
-  // Paste many links at once, then preview them before saving.
-  if (previews[group.id]) {
-    card.append(renderPreview(group, previews[group.id]));
-  } else {
+  // Paste box: open when the group has no tabs yet, or after "+ Add more tabs".
+  if (group.links.length === 0 || pasteOpen.has(group.id)) {
     const pasteId = "paste-" + group.id;
     const paste = el("textarea", { id: pasteId, placeholder: "Paste links here, one per line" });
+    const actions = el("div", { className: "row" },
+      button("Done", () => saveLinks(group, paste.value), "secondary"));
+    if (group.links.length > 0) {
+      actions.append(button("Cancel", () => { pasteOpen.delete(group.id); render(); }, "link-quiet"));
+    }
     card.append(el("div", { className: "add-links" },
       el("label", { className: "small", htmlFor: pasteId, textContent: "Add tabs" }),
-      paste,
-      button("Preview tabs", () => previewLinks(group, paste.value), "secondary")));
+      paste, actions));
+  } else {
+    card.append(button("+ Add more tabs", () => {
+      pasteOpen.add(group.id);
+      render();
+      document.getElementById("paste-" + group.id)?.focus();
+    }, "add-more"));
   }
 
   const openBtn = button("Open all tabs", () => openTabs(group.links.map(l => l.url)));
@@ -271,7 +279,7 @@ function renderGroup(cls, group) {
   card.append(el("div", { className: "group-actions" },
     openBtn,
     el("span", { className: "spacer" }),
-    button("Done", () => {
+    button("Assignment done ✓", () => {
       if (confirm(`Mark "${group.name}" as done? This removes the group.`)) {
         cls.groups = cls.groups.filter(g => g !== group);
         save(); render();
@@ -292,14 +300,9 @@ function renderTab(group, link) {
 
   tab.append(el("div", { className: "tab-tools" },
     button("✎", () => {
-      const name = prompt("Name for this tab:", link.name);
+      const name = prompt("Rename this tab:", link.name);
       if (name === null) return;
-      const url = prompt("Link:", link.url);
-      if (url === null) return;
-      const clean = normalizeUrl(url);
-      if (!clean) { alert("That doesn't look like a valid link."); return; }
-      link.name = name.trim() || linkInfo(clean).type;
-      link.url = clean;
+      link.name = name.trim() || linkInfo(link.url).type;
       save(); render();
     }),
     button("✕", () => {
@@ -310,7 +313,7 @@ function renderTab(group, link) {
       }
     })));
 
-  tab.querySelector(".tab-tools button").title = "Edit";
+  tab.querySelector(".tab-tools button").title = "Rename";
   tab.querySelectorAll(".tab-tools button")[1].title = "Delete";
   return tab;
 }
@@ -334,76 +337,30 @@ function addGroupForm(cls) {
   return form;
 }
 
-// Links waiting to be saved, by group id. Not stored until "Save tabs" is clicked.
-const previews = {};
+// Groups whose paste box was opened with "+ Add more tabs".
+const pasteOpen = new Set();
 
-function previewLinks(group, text) {
-  const lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-  if (lines.length === 0) return;
-
+// Save pasted links straight into the group as tab cards.
+// Blank lines and duplicates are ignored; each card's logo and type label
+// come from linkInfo(), which runs every time the cards are drawn.
+function saveLinks(group, text) {
   const seen = new Set(group.links.map(l => l.url));
-  const items = [];
   const invalid = [];
-  let duplicates = 0;
-  for (const line of lines) {
+  let added = 0;
+
+  for (const line of text.split(/\r?\n/).map(s => s.trim()).filter(Boolean)) {
     const url = normalizeUrl(line);
     if (!url) { invalid.push(line); continue; }
-    if (seen.has(url)) { duplicates++; continue; }
+    if (seen.has(url)) continue;
     seen.add(url);
-    items.push({ url, name: linkInfo(url).type });
+    group.links.push({ id: uid(), url, name: linkInfo(url).type });
+    added++;
   }
 
-  previews[group.id] = { items, invalid, duplicates };
-  render();
-}
-
-function renderPreview(group, preview) {
-  const box = el("div", { className: "preview" });
-  const n = preview.items.length;
-  box.append(el("p", { className: "small-heading",
-    textContent: n ? `Preview: ${n} new tab${n === 1 ? "" : "s"}. Rename any of them, then save.` : "No new links to add." }));
-
-  const notes = [];
-  if (preview.duplicates) notes.push(`${preview.duplicates} duplicate${preview.duplicates === 1 ? "" : "s"} skipped`);
-  if (preview.invalid.length) notes.push(`not a link, skipped: ${preview.invalid.join(", ")}`);
-  if (notes.length) box.append(el("p", { className: "muted preview-note", textContent: notes.join(" · ") }));
-
-  if (n) {
-    const strip = el("div", { className: "strip" });
-    preview.items.forEach(item => {
-      const info = linkInfo(item.url);
-      const input = el("input", { type: "text", value: item.name, title: item.url, ariaLabel: "Name for " + item.url });
-      input.oninput = () => { item.name = input.value; };
-      strip.append(el("div", { className: "tab preview-tab" },
-        el("div", { className: "tab-inner" },
-          logoFor(info),
-          el("div", { className: "type", textContent: info.type }),
-          input),
-        el("div", { className: "tab-tools" },
-          button("✕", () => {
-            preview.items = preview.items.filter(i => i !== item);
-            render();
-          }))));
-    });
-    const wrap = el("div", { className: "strip-wrap" }, strip);
-    strip.addEventListener("scroll", () => updateFade(wrap));
-    box.append(wrap);
-  }
-
-  const actions = el("div", { className: "row" });
-  if (n) {
-    actions.append(button(`Save ${n} tab${n === 1 ? "" : "s"}`, () => {
-      preview.items.forEach(item => {
-        group.links.push({ id: uid(), url: item.url, name: item.name.trim() || linkInfo(item.url).type });
-      });
-      data.tabsSaved += n;
-      delete previews[group.id];
-      save(); render();
-    }));
-  }
-  actions.append(button("Cancel", () => { delete previews[group.id]; render(); }, "secondary"));
-  box.append(actions);
-  return box;
+  data.tabsSaved += added;
+  pasteOpen.delete(group.id);
+  save(); render();
+  if (invalid.length) alert("These lines weren't links, so they were skipped:\n" + invalid.join("\n"));
 }
 
 /* ---------- Export / Import ---------- */
@@ -455,7 +412,7 @@ async function importData(file) {
   const groupCount = imported.classes.reduce((n, c) => n + c.groups.length, 0);
   if (!confirm(`Import ${imported.classes.length} class(es) with ${groupCount} tab group(s)? This replaces everything currently on this page.`)) return;
   data = imported;
-  for (const id in previews) delete previews[id];
+  pasteOpen.clear();
   save(); render();
 }
 
