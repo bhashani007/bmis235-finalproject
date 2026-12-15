@@ -1,4 +1,4 @@
-// Tab Home — a list of tab groups (stored as "assignments"), each with its saved tabs.
+// Tab Groups — a list of tab groups (stored as "assignments"), each with its saved tabs.
 // All data is kept in this browser's localStorage.
 
 const DATA_KEY = "tabGroupsData";
@@ -519,7 +519,7 @@ function saveLinks(assignment, text) {
 
 function exportData() {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-  const a = el("a", { href: URL.createObjectURL(blob), download: `tab-home-${new Date().toISOString().slice(0, 10)}.json` });
+  const a = el("a", { href: URL.createObjectURL(blob), download: `tab-groups-${new Date().toISOString().slice(0, 10)}.json` });
   document.body.append(a);
   a.click();
   a.remove();
@@ -529,7 +529,7 @@ function exportData() {
 // Rebuild imported data field by field, so a bad file can't break the page.
 // Files exported by the older class-based version are accepted too.
 function cleanImport(raw) {
-  if (!raw || !(Array.isArray(raw.assignments) || Array.isArray(raw.classes))) throw new Error("not a Tab Home file");
+  if (!raw || !(Array.isArray(raw.assignments) || Array.isArray(raw.classes))) throw new Error("not a Tab Groups file");
   const str = v => (typeof v === "string" ? v : "");
   const source = Array.isArray(raw.assignments)
     ? raw.assignments
