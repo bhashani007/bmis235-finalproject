@@ -169,6 +169,17 @@ label.small, span.small { font-size: 0.95rem; font-weight: 700; color: var(--mut
 
 .page-head { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 1.5rem; }
 .page-head .site-title { margin: 0; }
+button.small-btn { font-size: 0.85rem; padding: 0.35rem 0.85rem; }
+.demo-status {
+  display: inline-block;
+  margin: -0.75rem 0 1.25rem;
+  padding: 0.35rem 1.1rem;
+  border-radius: 999px;
+  background: var(--lavender-tint);
+  border: 1.5px solid var(--lavender);
+  font-weight: 700;
+  color: var(--text);
+}
 
 .panel {
   background: var(--card);

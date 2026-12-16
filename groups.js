@@ -515,6 +515,70 @@ function saveLinks(assignment, text) {
   if (invalid.length) alert("These lines weren't links, so they were skipped:\n" + invalid.join("\n"));
 }
 
+/* ---------- Demo tab groups ---------- */
+
+// Example tab groups for the presentation demo. Exactly these links, nothing else.
+const DEMO_GROUPS = [
+  {
+    name: "BMIS Final Project", label: "BMIS 235", due: "2026-12-14", color: "#A796C4",
+    links: [
+      ["https://canvas.gonzaga.edu/courses/31329/assignments/396023", "Final project assignment"],
+      ["https://canvas.gonzaga.edu/courses/31329/assignments/368961?module_item_id=1541096", "Canvas module"],
+      ["https://github.com/bhashani007/bmis235-finalproject/tree/main", "My GitHub repo"],
+      ["https://correia27.pages.dev/teaching/bmis235-final/", "Project instructions"],
+      ["https://bmis235-finalproject.bhashani.workers.dev/", "My live site"],
+    ],
+  },
+  {
+    name: "Accounting Final Project", label: "ACCT 260", due: "2026-12-16", color: "#FCDAE6",
+    links: [
+      ["https://canvas.gonzaga.edu/courses/32913/files/8287365?module_item_id=1617303", "Project file"],
+      ["https://canvas.gonzaga.edu/courses/32913/assignments/syllabus", "Syllabus"],
+      ["https://www.sec.gov/Archives/edgar/data/27419/000002741925000018/tgt-20250201.htm", "Target 10-K"],
+      ["https://stock.walmart.com/sec-filings/all-sec-filings/content/0000104169-25-000059/0000104169-25-000059.pdf", "Walmart 10-K"],
+    ],
+  },
+  {
+    name: "Marketing Report", label: "MKTG 330", due: "2026-12-14", color: "#D3698B",
+    links: [
+      ["https://canvas.gonzaga.edu/courses/30570/assignments/386845", "Report assignment"],
+      ["https://canvas.gonzaga.edu/courses/30570/assignments/387739", "Canvas assignment"],
+      ["https://docs.google.com/document/", "Report draft"],
+      ["https://docs.google.com/presentation/", "Presentation slides"],
+      ["https://docs.google.com/document/", "Notes"],
+    ],
+  },
+];
+
+// Add the demo groups next to any existing ones. A demo group that is already
+// on the page (same name and class) is skipped, so clicking twice adds no copies.
+function loadDemo() {
+  const has = (g) => data.assignments.some(a => a.name === g.name && a.label === g.label);
+  const toAdd = DEMO_GROUPS.filter(g => !has(g));
+
+  toAdd.forEach(g => {
+    data.assignments.push({
+      id: uid(), name: g.name, label: g.label, due: g.due, color: g.color,
+      links: g.links.map(([url, name]) => ({ id: uid(), url, name })),
+    });
+    data.tabsSaved += g.links.length;
+  });
+  if (toAdd.length) {
+    data.hadGroups = true;
+    save(); render();
+  }
+  showStatus(toAdd.length ? "Demo tab groups loaded ✨" : "Demo tab groups are already loaded ✨");
+}
+
+let statusTimer = null;
+function showStatus(text) {
+  const status = document.getElementById("demo-status");
+  status.textContent = text;
+  status.hidden = false;
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => { status.hidden = true; }, 4000);
+}
+
 /* ---------- Export / Import ---------- */
 
 function exportData() {
@@ -576,6 +640,7 @@ document.getElementById("add-assignment-btn").onclick = () => showAddForm(addFor
 document.getElementById("add-cancel").onclick = () => showAddForm(false);
 
 document.getElementById("export-btn").onclick = exportData;
+document.getElementById("demo-btn").onclick = loadDemo;
 const importFile = document.getElementById("import-file");
 document.getElementById("import-btn").onclick = () => importFile.click();
 importFile.onchange = () => {
